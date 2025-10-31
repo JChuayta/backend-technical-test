@@ -1,11 +1,11 @@
 using FastEndpoints;
-using FluentValidation;
 using MediatR;
 using Payments.Application.Payments.Commands.CreatePayment;
+using Payments.Domain.ValueObjects;
 
 namespace Payments.API.Endpoints;
 
-public  class CreatePaymentEndpoint(IMediator mediator) : Endpoint<PaymentCreateRequest, PaymentCreateResponse>
+public class CreatePaymentEndpoint(IMediator mediator) : Endpoint<PaymentCreateRequest, PaymentCreateResponse>
 {
     private readonly IMediator _mediator = mediator;
 
@@ -20,50 +20,30 @@ public  class CreatePaymentEndpoint(IMediator mediator) : Endpoint<PaymentCreate
             s.Responses[201] = "Pago creado exitosamente";
             s.Responses[400] = "Error de validación o solicitud inválida";
         });
+        Options(x => x.WithTags("Payments"));
     }
 
     public override async Task HandleAsync(PaymentCreateRequest req, CancellationToken ct)
     {
-        try
-        {
-            var command = new CreatePaymentCommand(
-                req.CustomerId,
-                req.ServiceProvider,
-                req.Amount
-            );
+        var command = new CreatePaymentCommand(
+            CustomerId.Create(req.CustomerId),
+            Domain.ValueObjects.ServiceProvider.Create(req.ServiceProvider),
+            Money.Create(req.Amount)
+        );
 
-            var result = await _mediator.Send(command, ct);
-            
-            var response = new PaymentCreateResponse
-            {
-                Id = result.Id,
-                CustomerId = result.CustomerId,
-                ServiceProvider = result.ServiceProvider,
-                Amount = result.Amount,
-                Status = result.Status,
-                CreatedAt = result.CreatedAt
-            };
-            
-            await SendAsync(response, StatusCodes.Status201Created, ct);
-        }
-        catch (ValidationException ex)
+        var result = await _mediator.Send(command, ct);
+
+        var response = new PaymentCreateResponse
         {
-            foreach (var error in ex.Errors)
-            {
-                AddError(error.ErrorMessage, error.PropertyName);
-            }
-            ThrowIfAnyErrors();
-        }
-        catch (InvalidOperationException ex)
-        {
-            AddError(ex.Message);
-            ThrowIfAnyErrors();
-        }
-        catch (ArgumentException ex)
-        {
-            AddError(ex.Message);
-            ThrowIfAnyErrors();
-        }
+            Id = result.Id,
+            CustomerId = result.CustomerId,
+            ServiceProvider = result.ServiceProvider,
+            Amount = result.Amount,
+            Status = result.Status,
+            CreatedAt = result.CreatedAt
+        };
+
+        await SendAsync(response, StatusCodes.Status201Created, ct);
     }
 }
 

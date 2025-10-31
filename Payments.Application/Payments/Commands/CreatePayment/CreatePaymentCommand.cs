@@ -1,11 +1,12 @@
 using MediatR;
+using Payments.Domain.ValueObjects;
 
 namespace Payments.Application.Payments.Commands.CreatePayment;
 
 public sealed record CreatePaymentCommand(
-    Guid CustomerId,
-    string ServiceProvider,
-    decimal Amount
+    CustomerId CustomerId,
+    ServiceProvider ServiceProvider,
+    Money Amount
 ) : IRequest<CreatePaymentResult>;
 
 public sealed record CreatePaymentResult(
